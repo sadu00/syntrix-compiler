@@ -8,3 +8,7 @@ parser.tab.h
 
 # Temporary test file
 test.syn
+node_modules/
+frontend/dist/
+*.log
+.env
