@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import "./App.css";
 
 function App() {
@@ -17,6 +17,8 @@ int main() {
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
     const [saveMessage, setSaveMessage] = useState("");
+
+    const fileInputRef = useRef(null);
 
     const examples = {
         c: `#include <stdio.h>
@@ -49,6 +51,56 @@ int main() {
         setSaveMessage("");
     };
 
+    // Open an existing code file
+    const openFile = (event) => {
+        const file = event.target.files[0];
+
+        if (!file) return;
+
+        const extension = file.name.split(".").pop().toLowerCase();
+
+        const languageMap = {
+            c: "c",
+            cpp: "cpp",
+            java: "java"
+        };
+
+        const selectedLanguage = languageMap[extension];
+
+        if (!selectedLanguage) {
+            setError("Please select a C, C++ or Java file.");
+            event.target.value = "";
+            return;
+        }
+
+        const reader = new FileReader();
+
+        reader.onload = () => {
+            setCode(reader.result);
+            setLanguage(selectedLanguage);
+
+            const nameWithoutExtension =
+                file.name.substring(0, file.name.lastIndexOf("."));
+
+            setFileName(
+                selectedLanguage === "java"
+                    ? "Main"
+                    : nameWithoutExtension
+            );
+
+            setOutput("");
+            setError("");
+            setSaveMessage(`${file.name} opened successfully!`);
+        };
+
+        reader.onerror = () => {
+            setError("Unable to open the selected file.");
+        };
+
+        reader.readAsText(file);
+        event.target.value = "";
+    };
+
     // Save code as a file
     const saveFile = () => {
         if (!code.trim()) {
@@ -64,7 +116,6 @@ int main() {
 
         const name = fileName.trim() || "program";
 
-        // Java backend currently expects Main.java
         const finalName = language === "java"
             ? "Main.java"
             : name.endsWith(extensions[language])
@@ -137,13 +188,12 @@ int main() {
         <div className="app">
 
             <header className="header">
-                <h1>SYNTRIX</h1>
+                <h1 style={{ color: "#800000" }}>SYNTRIX</h1>
                 <p>Multi-Language Compiler</p>
             </header>
 
             <main className="container">
 
-                {/* Editor Toolbar */}
                 <div className="toolbar">
 
                     <div className="toolbar-item">
@@ -195,6 +245,21 @@ int main() {
                     </button>
 
                     <button
+                        className="open-button"
+                        onClick={() => fileInputRef.current.click()}
+                    >
+                        📂 Open File
+                    </button>
+
+                    <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".c,.cpp,.java"
+                        style={{ display: "none" }}
+                        onChange={openFile}
+                    />
+
+                    <button
                         className="run-button"
                         onClick={runCode}
                         disabled={loading}
@@ -204,7 +269,6 @@ int main() {
 
                 </div>
 
-                {/* Code Editor */}
                 <section className="editor-section">
                     <h2>Code Editor</h2>
 
@@ -217,14 +281,12 @@ int main() {
                     />
                 </section>
 
-                {/* Save Message */}
                 {saveMessage && (
                     <div className="save-message">
                         ✓ {saveMessage}
                     </div>
                 )}
 
-                {/* Output */}
                 <section className="output-section">
                     <h2>Program Output</h2>
 
@@ -233,7 +295,6 @@ int main() {
                     </pre>
                 </section>
 
-                {/* Errors */}
                 <section className="error-section">
                     <h2>Compiler / Runtime Errors</h2>
 
