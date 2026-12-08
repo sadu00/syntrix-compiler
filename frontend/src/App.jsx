@@ -4,6 +4,7 @@ import "./App.css";
 
 function App() {
     const [language, setLanguage] = useState("c");
+    const [input, setInput] = useState("");
 
     const [code, setCode] = useState(`#include <stdio.h>
 
@@ -34,9 +35,16 @@ int main() {
     cout << "Hello from Syntrix C++!" << endl;
     return 0;
 }`,
-        java: `public class Main {
+        java: `import java.util.Scanner;
+
+public class Main {
     public static void main(String[] args) {
-        System.out.println("Hello from Syntrix Java!");
+        Scanner sc = new Scanner(System.in);
+
+        System.out.print("Enter your marks: ");
+        int marks = sc.nextInt();
+
+        System.out.println("Your marks: " + marks);
     }
 }`
     };
@@ -46,6 +54,7 @@ int main() {
         setLanguage(newLanguage);
         setCode(examples[newLanguage]);
         setFileName(newLanguage === "java" ? "Main" : "program");
+        setInput("");
         setOutput("");
         setError("");
         setSaveMessage("");
@@ -88,6 +97,7 @@ int main() {
                     : nameWithoutExtension
             );
 
+            setInput("");
             setOutput("");
             setError("");
             setSaveMessage(`${file.name} opened successfully!`);
@@ -142,7 +152,7 @@ int main() {
         setError("");
     };
 
-    // Run program
+    // Run program with user input
     const runCode = async () => {
         setLoading(true);
         setOutput("");
@@ -159,7 +169,8 @@ int main() {
                     },
                     body: JSON.stringify({
                         language,
-                        code
+                        code,
+                        input
                     })
                 }
             );
@@ -179,9 +190,9 @@ int main() {
             setError(
                 "Backend connection failed. Please start the Syntrix backend."
             );
+        } finally {
+            setLoading(false);
         }
-
-        setLoading(false);
     };
 
     return (
@@ -279,6 +290,44 @@ int main() {
                         spellCheck="false"
                         placeholder="Write your code here..."
                     />
+                </section>
+
+                {/* User Input Section */}
+                <section style={{ marginTop: "25px" }}>
+                    <h2 style={{
+                        textAlign: "center",
+                        color: "#c4a5ff"
+                    }}>
+                        User Input
+                    </h2>
+
+                    <textarea
+                        value={input}
+                        onChange={(e) => setInput(e.target.value)}
+                        placeholder={"Enter input here...\nExample: 85"}
+                        rows={4}
+                        style={{
+                            width: "100%",
+                            boxSizing: "border-box",
+                            padding: "15px",
+                            borderRadius: "10px",
+                            border: "1px solid #7250a5",
+                            background: "#15111e",
+                            color: "#ffffff",
+                            fontSize: "15px",
+                            resize: "vertical",
+                            outline: "none"
+                        }}
+                    />
+
+                    <p style={{
+                        color: "#aaa",
+                        fontSize: "12px",
+                        textAlign: "center"
+                    }}>
+                        Enter values here before clicking Run Code.
+                        Use a new line for each input value.
+                    </p>
                 </section>
 
                 {saveMessage && (
