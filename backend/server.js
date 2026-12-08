@@ -16,12 +16,12 @@ const PORT = 5000;
 const compilers = {
     c: {
         file: "main.c",
-        compile: (dir) => ["gcc", ["main.c", "-o", "program.exe"]],
+        compile: () => ["gcc", ["main.c", "-o", "program.exe"]],
         run: () => ["./program.exe", []]
     },
     cpp: {
         file: "main.cpp",
-        compile: (dir) => ["g++", ["main.cpp", "-o", "program.exe"]],
+        compile: () => ["g++", ["main.cpp", "-o", "program.exe"]],
         run: () => ["./program.exe", []]
     },
     java: {
@@ -37,7 +37,7 @@ function execute(command, args, cwd, input = "") {
         let stderr = "";
         let finished = false;
 
-        const process = spawn(command, args, {
+        const child = spawn(command, args, {
             cwd,
             windowsHide: true
         });
@@ -45,7 +45,8 @@ function execute(command, args, cwd, input = "") {
         const timer = setTimeout(() => {
             if (!finished) {
                 finished = true;
-                process.kill();
+                child.kill();
+
                 resolve({
                     success: false,
                     output: stdout,
@@ -54,16 +55,17 @@ function execute(command, args, cwd, input = "") {
             }
         }, 5000);
 
-        process.stdout.on("data", data => {
+        child.stdout.on("data", data => {
             stdout += data.toString();
         });
 
-        process.stderr.on("data", data => {
+        child.stderr.on("data", data => {
             stderr += data.toString();
         });
 
-        process.on("error", error => {
+        child.on("error", error => {
             if (finished) return;
+
             finished = true;
             clearTimeout(timer);
 
@@ -74,8 +76,9 @@ function execute(command, args, cwd, input = "") {
             });
         });
 
-        process.on("close", code => {
+        child.on("close", code => {
             if (finished) return;
+
             finished = true;
             clearTimeout(timer);
 
@@ -87,21 +90,36 @@ function execute(command, args, cwd, input = "") {
             });
         });
 
-        if (input) {
-            process.stdin.write(input);
-        }
-
-        process.stdin.end();
+        // Send user input to the program
+        child.stdin.end(input);
     });
 }
 
 app.post("/api/compile", async (req, res) => {
-    const { code, language } = req.body;
+    const {
+        code,
+        language,
+        input = ""
+    } = req.body;
 
     if (typeof code !== "string" || !code.trim()) {
         return res.status(400).json({
             success: false,
             error: "Please enter your code."
+        });
+    }
+
+    if (typeof input !== "string") {
+        return res.status(400).json({
+            success: false,
+            error: "Input must be text."
+        });
+    }
+
+    if (input.length > 10000) {
+        return res.status(400).json({
+            success: false,
+            error: "Input is too long."
         });
     }
 
@@ -124,6 +142,7 @@ app.post("/api/compile", async (req, res) => {
             code
         );
 
+        // Compile the program
         const [compileCommand, compileArgs] =
             config.compile(jobDir);
 
@@ -141,12 +160,14 @@ app.post("/api/compile", async (req, res) => {
             });
         }
 
+        // Run program with user input
         const [runCommand, runArgs] = config.run();
 
         const execution = await execute(
             runCommand,
             runArgs,
-            jobDir
+            jobDir,
+            input
         );
 
         return res.json({
